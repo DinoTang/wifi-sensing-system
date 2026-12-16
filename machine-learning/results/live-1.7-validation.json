@@ -1,0 +1,1030 @@
+{
+  "model": "smn-csiposenet-1.7",
+  "artifact_sha256": {
+    "checkpoint": "c647c7e34a66c96657210395426f251d41c871bfc8d55b7ef3ac5ad6be9385ab",
+    "normalizer": "03f4e20e0a83e82d4c397293ce44369d6e7ab3591d8628c13684dffa21962534",
+    "parser": "0c971eed02041aad2ee94ae43453c1d2ebe6592a45c1ce5f9354f385dea4ac14"
+  },
+  "baseline": "59636556a170278c933ef78b15842e8394828b55",
+  "protocol": {
+    "release": "Historical replay. Fit includes Lan2 and Lan3. Windows overlap (20 packets, stride 2). Use for software regression only.",
+    "cross": "Development comparison. For each Lan2/3 pose test round train pose and arms only on the other round. Exclude both from presence training. Same setup, hyperparameters examined on these rounds. Not an independent accuracy test.",
+    "labels": "Only synchronized Lan2/3 reference poses. Exclude occluded landmarks. Wrist above shoulder means y_wrist < y_shoulder. Score only reference wrists separated by at least 0.015 image height from their visible shoulder. Bilateral decisions require both labels.",
+    "moving": "In mixed sequences use labeled hip midpoint horizontal speed >=0.025 frame widths/s over +/-2 samples, elapsed 0.5-1.3s.",
+    "errors": "Distances in a 1920x1080 frame. Mean conditional on drawn visible joints. PCK counts missing as failure. Ratios are window or joint counts. 0/0 means no eligible example.",
+    "reference": "R30 and R31 have only user descriptions, excluded from training and video metrics. X captures have no labels.",
+    "timing": "WSL Ubuntu, replacement recorder writing recorded packets. No physical IAX or new RF capture."
+  },
+  "paired_video": {
+    "1.6": {
+      "release": {
+        "all": {
+          "visible_person_drawn": "1629/1842",
+          "left_including_both": "304/331",
+          "right_including_both": "314/340",
+          "both_when_both": "100/106",
+          "both_while_moving": "69/69",
+          "both_when_lowered": "0/963",
+          "both_when_one": "4/423",
+          "pck_5pct_diagonal": "51976/58994",
+          "mean_px_if_drawn": 15.97
+        },
+        "walking": {
+          "visible_person_drawn": "337/372",
+          "left_including_both": "2/2",
+          "right_including_both": "0/0",
+          "both_when_both": "0/0",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "0/163",
+          "both_when_one": "0/2",
+          "pck_5pct_diagonal": "10032/11136",
+          "mean_px_if_drawn": 26.85
+        },
+        "mixed": {
+          "visible_person_drawn": "328/367",
+          "left_including_both": "119/124",
+          "right_including_both": "111/117",
+          "both_when_both": "81/85",
+          "both_while_moving": "69/69",
+          "both_when_lowered": "0/142",
+          "both_when_one": "4/35",
+          "pck_5pct_diagonal": "10264/11552",
+          "mean_px_if_drawn": 25.13
+        },
+        "standing": {
+          "visible_person_drawn": "306/361",
+          "left_including_both": "19/21",
+          "right_including_both": "26/28",
+          "both_when_both": "19/21",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "0/319",
+          "both_when_one": "0/7",
+          "pck_5pct_diagonal": "10002/11820",
+          "mean_px_if_drawn": 9.39
+        },
+        "left_arm": {
+          "visible_person_drawn": "329/373",
+          "left_including_both": "164/184",
+          "right_including_both": "0/0",
+          "both_when_both": "0/0",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "0/171",
+          "both_when_one": "0/184",
+          "pck_5pct_diagonal": "10844/12309",
+          "mean_px_if_drawn": 8.45,
+          "only_correct_side": "164/184"
+        },
+        "right_arm": {
+          "visible_person_drawn": "329/369",
+          "left_including_both": "0/0",
+          "right_including_both": "177/195",
+          "both_when_both": "0/0",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "0/168",
+          "both_when_one": "0/195",
+          "pck_5pct_diagonal": "10834/12177",
+          "mean_px_if_drawn": 10.71,
+          "only_correct_side": "177/195"
+        },
+        "empty_drawn": "0/381"
+      },
+      "cross": {
+        "all": {
+          "visible_person_drawn": "1568/1842",
+          "left_including_both": "59/331",
+          "right_including_both": "227/340",
+          "both_when_both": "32/106",
+          "both_while_moving": "30/69",
+          "both_when_lowered": "29/963",
+          "both_when_one": "47/423",
+          "pck_5pct_diagonal": "38601/58994",
+          "mean_px_if_drawn": 89.58
+        },
+        "walking": {
+          "visible_person_drawn": "337/372",
+          "left_including_both": "0/2",
+          "right_including_both": "0/0",
+          "both_when_both": "0/0",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "8/163",
+          "both_when_one": "0/2",
+          "pck_5pct_diagonal": "7430/11136",
+          "mean_px_if_drawn": 90.33
+        },
+        "mixed": {
+          "visible_person_drawn": "328/367",
+          "left_including_both": "50/124",
+          "right_including_both": "51/117",
+          "both_when_both": "32/85",
+          "both_while_moving": "30/69",
+          "both_when_lowered": "8/142",
+          "both_when_one": "15/35",
+          "pck_5pct_diagonal": "7741/11552",
+          "mean_px_if_drawn": 96.84
+        },
+        "standing": {
+          "visible_person_drawn": "245/361",
+          "left_including_both": "0/21",
+          "right_including_both": "4/28",
+          "both_when_both": "0/21",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "0/319",
+          "both_when_one": "0/7",
+          "pck_5pct_diagonal": "6943/11820",
+          "mean_px_if_drawn": 79.7
+        },
+        "left_arm": {
+          "visible_person_drawn": "329/373",
+          "left_including_both": "9/184",
+          "right_including_both": "0/0",
+          "both_when_both": "0/0",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "3/171",
+          "both_when_one": "0/184",
+          "pck_5pct_diagonal": "6490/12309",
+          "mean_px_if_drawn": 124.43,
+          "only_correct_side": "9/184"
+        },
+        "right_arm": {
+          "visible_person_drawn": "329/369",
+          "left_including_both": "0/0",
+          "right_including_both": "172/195",
+          "both_when_both": "0/0",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "10/168",
+          "both_when_one": "32/195",
+          "pck_5pct_diagonal": "9997/12177",
+          "mean_px_if_drawn": 54.42,
+          "only_correct_side": "140/195"
+        },
+        "empty_drawn": "0/381"
+      }
+    },
+    "1.7": {
+      "release": {
+        "all": {
+          "visible_person_drawn": "1752/1842",
+          "left_including_both": "310/331",
+          "right_including_both": "321/340",
+          "both_when_both": "102/106",
+          "both_while_moving": "69/69",
+          "both_when_lowered": "0/963",
+          "both_when_one": "3/423",
+          "pck_5pct_diagonal": "55535/58994",
+          "mean_px_if_drawn": 17.07
+        },
+        "walking": {
+          "visible_person_drawn": "366/372",
+          "left_including_both": "2/2",
+          "right_including_both": "0/0",
+          "both_when_both": "0/0",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "0/163",
+          "both_when_one": "0/2",
+          "pck_5pct_diagonal": "10765/11136",
+          "mean_px_if_drawn": 29.15
+        },
+        "mixed": {
+          "visible_person_drawn": "360/367",
+          "left_including_both": "119/124",
+          "right_including_both": "113/117",
+          "both_when_both": "81/85",
+          "both_while_moving": "69/69",
+          "both_when_lowered": "0/142",
+          "both_when_one": "3/35",
+          "pck_5pct_diagonal": "11025/11552",
+          "mean_px_if_drawn": 29.1
+        },
+        "standing": {
+          "visible_person_drawn": "338/361",
+          "left_including_both": "21/21",
+          "right_including_both": "28/28",
+          "both_when_both": "21/21",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "0/319",
+          "both_when_one": "0/7",
+          "pck_5pct_diagonal": "11069/11820",
+          "mean_px_if_drawn": 8.79
+        },
+        "left_arm": {
+          "visible_person_drawn": "341/373",
+          "left_including_both": "168/184",
+          "right_including_both": "0/0",
+          "both_when_both": "0/0",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "0/171",
+          "both_when_one": "0/184",
+          "pck_5pct_diagonal": "11241/12309",
+          "mean_px_if_drawn": 8.25,
+          "only_correct_side": "168/184"
+        },
+        "right_arm": {
+          "visible_person_drawn": "347/369",
+          "left_including_both": "0/0",
+          "right_including_both": "180/195",
+          "both_when_both": "0/0",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "0/168",
+          "both_when_one": "0/195",
+          "pck_5pct_diagonal": "11435/12177",
+          "mean_px_if_drawn": 10.27,
+          "only_correct_side": "180/195"
+        },
+        "empty_drawn": "0/381"
+      },
+      "cross": {
+        "all": {
+          "visible_person_drawn": "1673/1842",
+          "left_including_both": "182/331",
+          "right_including_both": "232/340",
+          "both_when_both": "40/106",
+          "both_while_moving": "33/69",
+          "both_when_lowered": "10/963",
+          "both_when_one": "16/423",
+          "pck_5pct_diagonal": "41670/58994",
+          "mean_px_if_drawn": 82.78
+        },
+        "walking": {
+          "visible_person_drawn": "366/372",
+          "left_including_both": "1/2",
+          "right_including_both": "0/0",
+          "both_when_both": "0/0",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "3/163",
+          "both_when_one": "0/2",
+          "pck_5pct_diagonal": "8007/11136",
+          "mean_px_if_drawn": 90.98
+        },
+        "mixed": {
+          "visible_person_drawn": "360/367",
+          "left_including_both": "58/124",
+          "right_including_both": "63/117",
+          "both_when_both": "40/85",
+          "both_while_moving": "33/69",
+          "both_when_lowered": "5/142",
+          "both_when_one": "16/35",
+          "pck_5pct_diagonal": "8444/11552",
+          "mean_px_if_drawn": 90.64
+        },
+        "standing": {
+          "visible_person_drawn": "259/361",
+          "left_including_both": "4/21",
+          "right_including_both": "9/28",
+          "both_when_both": "0/21",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "0/319",
+          "both_when_one": "0/7",
+          "pck_5pct_diagonal": "7318/11820",
+          "mean_px_if_drawn": 75.71
+        },
+        "left_arm": {
+          "visible_person_drawn": "341/373",
+          "left_including_both": "119/184",
+          "right_including_both": "0/0",
+          "both_when_both": "0/0",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "1/171",
+          "both_when_one": "0/184",
+          "pck_5pct_diagonal": "7100/12309",
+          "mean_px_if_drawn": 108.23,
+          "only_correct_side": "119/184"
+        },
+        "right_arm": {
+          "visible_person_drawn": "347/369",
+          "left_including_both": "0/0",
+          "right_including_both": "160/195",
+          "both_when_both": "0/0",
+          "both_while_moving": "0/0",
+          "both_when_lowered": "1/168",
+          "both_when_one": "0/195",
+          "pck_5pct_diagonal": "10801/12177",
+          "mean_px_if_drawn": 47.38,
+          "only_correct_side": "160/195"
+        },
+        "empty_drawn": "0/381"
+      }
+    }
+  },
+  "video_sources": [
+    {
+      "npz": "Lan2_windows.npz",
+      "sha256": "bb89ab52fda6932f80c9cc454008e2331edf231966eb9afeb1fa7086d4dc395b"
+    },
+    {
+      "npz": "Lan3_windows.npz",
+      "sha256": "6e779ed77bc193a857ec433995123eb7ca12fd1113d363516d9cd66686b968f1"
+    }
+  ],
+  "replay": {
+    "Phòng trống": {
+      "sessions": [
+        "R01",
+        "R02",
+        "R03",
+        "R10",
+        "R16",
+        "R22",
+        "R28",
+        "R30"
+      ],
+      "before_pose": 0,
+      "before_both": 0,
+      "both": 0,
+      "predictions": 1479,
+      "pose_predictions": 0,
+      "confirming_predictions": 2,
+      "empty_predictions": 1477,
+      "model_failures": 0
+    },
+    "Ngồi yên": {
+      "sessions": [
+        "R04",
+        "R05",
+        "R06"
+      ],
+      "before_pose": 382,
+      "before_both": 0,
+      "both": 0,
+      "predictions": 563,
+      "pose_predictions": 468,
+      "confirming_predictions": 69,
+      "empty_predictions": 26,
+      "model_failures": 0
+    },
+    "Đi bộ": {
+      "sessions": [
+        "R07",
+        "R08",
+        "R09",
+        "R14",
+        "R20",
+        "R26",
+        "R29"
+      ],
+      "before_pose": 1157,
+      "before_both": 3,
+      "both": 0,
+      "predictions": 1307,
+      "pose_predictions": 1259,
+      "confirming_predictions": 48,
+      "empty_predictions": 0,
+      "model_failures": 0
+    },
+    "Đứng yên": {
+      "sessions": [
+        "R11",
+        "R17",
+        "R23"
+      ],
+      "before_pose": 432,
+      "before_both": 19,
+      "both": 21,
+      "predictions": 568,
+      "pose_predictions": 506,
+      "confirming_predictions": 49,
+      "empty_predictions": 13,
+      "model_failures": 0
+    },
+    "Tay trái": {
+      "sessions": [
+        "R12",
+        "R18",
+        "R24"
+      ],
+      "before_pose": 471,
+      "before_both": 52,
+      "both": 0,
+      "predictions": 567,
+      "pose_predictions": 483,
+      "confirming_predictions": 65,
+      "empty_predictions": 19,
+      "model_failures": 0
+    },
+    "Tay phải": {
+      "sessions": [
+        "R13",
+        "R19",
+        "R25"
+      ],
+      "before_pose": 457,
+      "before_both": 0,
+      "both": 0,
+      "predictions": 563,
+      "pose_predictions": 478,
+      "confirming_predictions": 57,
+      "empty_predictions": 28,
+      "model_failures": 0
+    },
+    "Hỗn hợp": {
+      "sessions": [
+        "R15",
+        "R21",
+        "R27",
+        "R31"
+      ],
+      "before_pose": 667,
+      "before_both": 131,
+      "both": 121,
+      "predictions": 748,
+      "pose_predictions": 726,
+      "confirming_predictions": 22,
+      "empty_predictions": 0,
+      "model_failures": 0
+    },
+    "Chưa có nhãn": {
+      "sessions": [
+        "X01",
+        "X02",
+        "X03",
+        "X04",
+        "X05"
+      ],
+      "before_pose": 102,
+      "before_both": 0,
+      "both": 0,
+      "predictions": 561,
+      "pose_predictions": 110,
+      "confirming_predictions": 4,
+      "empty_predictions": 447,
+      "model_failures": 0
+    }
+  },
+  "per_capture": [
+    {
+      "id": "R01",
+      "activity": "Phòng trống",
+      "raw_sha256": "6e17266f42dc7bd4cf83c2a8de907b2e41e8ea992be21b141576eb4cc5d29250",
+      "windows": 181,
+      "poses": 0,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R02",
+      "activity": "Phòng trống",
+      "raw_sha256": "432928d7b542d61cdc8ed0cabeabf54de783b35e864156f3aa3307eefddd585a",
+      "windows": 184,
+      "poses": 0,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R03",
+      "activity": "Phòng trống",
+      "raw_sha256": "338b85597534f570f714844726768f8b2d946222bf4f73206e3fd16967cfea50",
+      "windows": 162,
+      "poses": 0,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R04",
+      "activity": "Ngồi yên",
+      "raw_sha256": "34b30f9ab48745b1fd2fc51cd4f875cf8fe072f52ff71120971eb93e87d376db",
+      "windows": 192,
+      "poses": 169,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R05",
+      "activity": "Ngồi yên",
+      "raw_sha256": "ffc614298e939f83369592dd23bbf5e0d3db76d5a82533c3b7ec462aca71392a",
+      "windows": 184,
+      "poses": 138,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R06",
+      "activity": "Ngồi yên",
+      "raw_sha256": "5ff608eff8b71fb19b4574edad07795e595c5e27a9a2ebaf0b49efed6ee68580",
+      "windows": 187,
+      "poses": 161,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R07",
+      "activity": "Đi bộ",
+      "raw_sha256": "135b0da3ffb0b45695420b89aba9b88065087c7d4bffaa499ce814f99a642757",
+      "windows": 187,
+      "poses": 185,
+      "both": 0,
+      "fast_recovery": 9
+    },
+    {
+      "id": "R08",
+      "activity": "Đi bộ",
+      "raw_sha256": "9c07884562c9b188ffa26b60fe6168862a1f236363189348a304279938bdade7",
+      "windows": 177,
+      "poses": 173,
+      "both": 0,
+      "fast_recovery": 8
+    },
+    {
+      "id": "R09",
+      "activity": "Đi bộ",
+      "raw_sha256": "8898d277d795462a0100b8596f0a5cc92c1d983a046b53a50bbae1a68670a6a8",
+      "windows": 180,
+      "poses": 177,
+      "both": 0,
+      "fast_recovery": 8
+    },
+    {
+      "id": "R10",
+      "activity": "Phòng trống",
+      "raw_sha256": "715c0aeea54d9d3a64bd463f1a221058582b741ee004244869b39e3185f67c49",
+      "windows": 187,
+      "poses": 0,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R11",
+      "activity": "Đứng yên",
+      "raw_sha256": "401dbdc6ed8075b816a888203c8012a89f113bc4534a98eebcddf567b64f100b",
+      "windows": 199,
+      "poses": 168,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R12",
+      "activity": "Tay trái",
+      "raw_sha256": "e3e1be6489a9aa71b9d02a027b35db0d51d53685d219376d86733d60ba7af344",
+      "windows": 194,
+      "poses": 142,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R13",
+      "activity": "Tay phải",
+      "raw_sha256": "ad006720973534b7a7fd170972bc36250338f6cbc79c92402d2b73e19bc349f4",
+      "windows": 194,
+      "poses": 131,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R14",
+      "activity": "Đi bộ",
+      "raw_sha256": "0112fd50ff4fa5cd69d0d034d800e02b78a090f56979e5dfd76a405e01a4d298",
+      "windows": 184,
+      "poses": 165,
+      "both": 0,
+      "fast_recovery": 3
+    },
+    {
+      "id": "R15",
+      "activity": "Hỗn hợp",
+      "raw_sha256": "12008180acf1b3d62cb0a85aa036735690bc3539be2d4a57285adbc3c760f641",
+      "windows": 194,
+      "poses": 186,
+      "both": 0,
+      "fast_recovery": 6
+    },
+    {
+      "id": "R16",
+      "activity": "Phòng trống",
+      "raw_sha256": "acb9a9852c1fd78e2437f2e9eb35ef0c82271897f40f234f48bfad40498b8930",
+      "windows": 191,
+      "poses": 0,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R17",
+      "activity": "Đứng yên",
+      "raw_sha256": "da6d007198fab5f62e0e70a6d7d13edc136ed27d0ae196e2ece2b4995964b796",
+      "windows": 188,
+      "poses": 180,
+      "both": 21,
+      "fast_recovery": 6
+    },
+    {
+      "id": "R18",
+      "activity": "Tay trái",
+      "raw_sha256": "aec922ebd4d4f5932ea9c8986fe6e761bd0c46a3fe4a7e22ea37a3a626e6f127",
+      "windows": 186,
+      "poses": 172,
+      "both": 0,
+      "fast_recovery": 4
+    },
+    {
+      "id": "R19",
+      "activity": "Tay phải",
+      "raw_sha256": "59ee84b96c13daf5141b7c12cea1514cca590df3505f7c3cc6d34942a8e9d9d1",
+      "windows": 186,
+      "poses": 180,
+      "both": 0,
+      "fast_recovery": 7
+    },
+    {
+      "id": "R20",
+      "activity": "Đi bộ",
+      "raw_sha256": "bcd1cbe11206f54e833b8f7ac6c0d6a6b4ab6862844b9d9a66c6fa1a789d0889",
+      "windows": 185,
+      "poses": 183,
+      "both": 0,
+      "fast_recovery": 9
+    },
+    {
+      "id": "R21",
+      "activity": "Hỗn hợp",
+      "raw_sha256": "ec2b9be6f8ec761f8293a4f62a3b924f28d3f4447b067caf28b00f7da9dc153a",
+      "windows": 188,
+      "poses": 184,
+      "both": 55,
+      "fast_recovery": 8
+    },
+    {
+      "id": "R22",
+      "activity": "Phòng trống",
+      "raw_sha256": "7dbdb071319b3f7bc596b17eab6e23e21adbbe0235284bebba1a0dcba91185e8",
+      "windows": 190,
+      "poses": 0,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R23",
+      "activity": "Đứng yên",
+      "raw_sha256": "11cd2e15224ae116548068cbf2aad6c3f7c8ac33e4122a543be55faaf95f9323",
+      "windows": 181,
+      "poses": 158,
+      "both": 0,
+      "fast_recovery": 1
+    },
+    {
+      "id": "R24",
+      "activity": "Tay trái",
+      "raw_sha256": "63e4e7e9a813d439f1c9e404e824cfa1825e973cbc5a7124378da228d58de567",
+      "windows": 187,
+      "poses": 169,
+      "both": 0,
+      "fast_recovery": 2
+    },
+    {
+      "id": "R25",
+      "activity": "Tay phải",
+      "raw_sha256": "d82f798f90520c19439215f36f782c04171d1659134dcc98058c934a80d8ed3c",
+      "windows": 183,
+      "poses": 167,
+      "both": 0,
+      "fast_recovery": 2
+    },
+    {
+      "id": "R26",
+      "activity": "Đi bộ",
+      "raw_sha256": "c468df9fe2554362930005b262c9b396889519c32b0f40a17aaebd07a218acd4",
+      "windows": 193,
+      "poses": 189,
+      "both": 0,
+      "fast_recovery": 8
+    },
+    {
+      "id": "R27",
+      "activity": "Hỗn hợp",
+      "raw_sha256": "029181e3d0e78c3b94bb87ea1df88f0a98a3a3c58766bba9bb9b93902690657e",
+      "windows": 179,
+      "poses": 176,
+      "both": 66,
+      "fast_recovery": 8
+    },
+    {
+      "id": "R28",
+      "activity": "Phòng trống",
+      "raw_sha256": "6ad10ce77b24d49ca15f98016ee36ffedf107c45e134abc48d19379648f9fbc9",
+      "windows": 193,
+      "poses": 0,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R29",
+      "activity": "Đi bộ",
+      "raw_sha256": "fddd77507fb6ef8bd0477dde5ce5ec49b0301cf986bcc65d51629ae0cf923fa4",
+      "windows": 201,
+      "poses": 187,
+      "both": 0,
+      "fast_recovery": 6
+    },
+    {
+      "id": "R30",
+      "activity": "Phòng trống",
+      "raw_sha256": "0c95eacfd49468a85be62bd5011cd42551a42204f47b32356dc89d2ae2ff4e20",
+      "windows": 191,
+      "poses": 0,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "R31",
+      "activity": "Hỗn hợp",
+      "raw_sha256": "c64a1191a3d1b4d391ec1bce7f8e045dbee3cb219285d3d66a84effb55855b07",
+      "windows": 187,
+      "poses": 180,
+      "both": 0,
+      "fast_recovery": 8
+    },
+    {
+      "id": "X01",
+      "activity": "Chưa có nhãn",
+      "raw_sha256": "3094c5c5c2e7692f0f46d15e91724798c47ccc5b81ed97b25ad9c0f29dd22a21",
+      "windows": 0,
+      "poses": 0,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "X02",
+      "activity": "Chưa có nhãn",
+      "raw_sha256": "5e3c1f43c3dd1ad8d28842cbd173eec832bf15e5fd86abaa469e4c6549d8d531",
+      "windows": 196,
+      "poses": 110,
+      "both": 0,
+      "fast_recovery": 4
+    },
+    {
+      "id": "X03",
+      "activity": "Chưa có nhãn",
+      "raw_sha256": "108a413354627b7a3750c6994ddd1b4de0e19fc65577e74ccb341d90c270f445",
+      "windows": 192,
+      "poses": 0,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "X04",
+      "activity": "Chưa có nhãn",
+      "raw_sha256": "0a76b9946fde351fbbb4317084a404dac60414e4b229d51fbf864a5e52cfd77e",
+      "windows": 173,
+      "poses": 0,
+      "both": 0,
+      "fast_recovery": 0
+    },
+    {
+      "id": "X05",
+      "activity": "Chưa có nhãn",
+      "raw_sha256": "de5cd4a1fe1a797be65b7e3995dd0ae343ee7477cc1a51ad0962dd5bf3f20e91",
+      "windows": 0,
+      "poses": 0,
+      "both": 0,
+      "fast_recovery": 0
+    }
+  ],
+  "presence_leave_day_out_before_confirmation": [
+    {
+      "day": "Lan1",
+      "activity": "empty",
+      "windows": 187,
+      "positive": 0
+    },
+    {
+      "day": "Lan1",
+      "activity": "standing",
+      "windows": 199,
+      "positive": 0
+    },
+    {
+      "day": "Lan1",
+      "activity": "left_arm",
+      "windows": 194,
+      "positive": 60
+    },
+    {
+      "day": "Lan1",
+      "activity": "right_arm",
+      "windows": 194,
+      "positive": 31
+    },
+    {
+      "day": "Lan1",
+      "activity": "walking",
+      "windows": 184,
+      "positive": 177
+    },
+    {
+      "day": "Lan1",
+      "activity": "mixed",
+      "windows": 194,
+      "positive": 194
+    },
+    {
+      "day": "Lan2+3",
+      "activity": "empty",
+      "windows": 191,
+      "positive": 0
+    },
+    {
+      "day": "Lan2+3",
+      "activity": "standing",
+      "windows": 188,
+      "positive": 188
+    },
+    {
+      "day": "Lan2+3",
+      "activity": "left_arm",
+      "windows": 186,
+      "positive": 186
+    },
+    {
+      "day": "Lan2+3",
+      "activity": "right_arm",
+      "windows": 186,
+      "positive": 186
+    },
+    {
+      "day": "Lan2+3",
+      "activity": "walking",
+      "windows": 185,
+      "positive": 185
+    },
+    {
+      "day": "Lan2+3",
+      "activity": "mixed",
+      "windows": 188,
+      "positive": 188
+    },
+    {
+      "day": "Lan2+3",
+      "activity": "empty",
+      "windows": 190,
+      "positive": 0
+    },
+    {
+      "day": "Lan2+3",
+      "activity": "standing",
+      "windows": 174,
+      "positive": 101
+    },
+    {
+      "day": "Lan2+3",
+      "activity": "left_arm",
+      "windows": 187,
+      "positive": 187
+    },
+    {
+      "day": "Lan2+3",
+      "activity": "right_arm",
+      "windows": 183,
+      "positive": 183
+    },
+    {
+      "day": "Lan2+3",
+      "activity": "walking",
+      "windows": 193,
+      "positive": 193
+    },
+    {
+      "day": "Lan2+3",
+      "activity": "mixed",
+      "windows": 179,
+      "positive": 179
+    },
+    {
+      "day": "Oct25",
+      "activity": "empty",
+      "windows": 181,
+      "positive": 0
+    },
+    {
+      "day": "Oct25",
+      "activity": "empty",
+      "windows": 184,
+      "positive": 0
+    },
+    {
+      "day": "Oct25",
+      "activity": "empty",
+      "windows": 162,
+      "positive": 0
+    },
+    {
+      "day": "Oct25",
+      "activity": "seated",
+      "windows": 192,
+      "positive": 12
+    },
+    {
+      "day": "Oct25",
+      "activity": "seated",
+      "windows": 184,
+      "positive": 17
+    },
+    {
+      "day": "Oct25",
+      "activity": "seated",
+      "windows": 187,
+      "positive": 26
+    },
+    {
+      "day": "Oct25",
+      "activity": "walking",
+      "windows": 187,
+      "positive": 187
+    },
+    {
+      "day": "Oct25",
+      "activity": "walking",
+      "windows": 177,
+      "positive": 177
+    },
+    {
+      "day": "Oct25",
+      "activity": "walking",
+      "windows": 180,
+      "positive": 180
+    },
+    {
+      "day": "Ubuntu16",
+      "activity": "empty",
+      "windows": 193,
+      "positive": 0
+    },
+    {
+      "day": "Ubuntu16",
+      "activity": "walking",
+      "windows": 201,
+      "positive": 201
+    }
+  ],
+  "timer": [
+    {
+      "requested_s": 30,
+      "elapsed_ms": 30035,
+      "paired": 98,
+      "file_sizes_bytes": [
+        [
+          33440,
+          7742
+        ],
+        [
+          220800,
+          50381
+        ],
+        [
+          444648,
+          101131
+        ]
+      ]
+    },
+    {
+      "requested_s": 60,
+      "elapsed_ms": 60069,
+      "paired": 192,
+      "file_sizes_bytes": [
+        [
+          33856,
+          7730
+        ],
+        [
+          220036,
+          50187
+        ],
+        [
+          444180,
+          101331
+        ]
+      ]
+    },
+    {
+      "requested_s": 120,
+      "elapsed_ms": 120048,
+      "paired": 370,
+      "file_sizes_bytes": [
+        [
+          32456,
+          7388
+        ],
+        [
+          192080,
+          43415
+        ],
+        [
+          447400,
+          101165
+        ]
+      ]
+    }
+  ],
+  "browser": {
+    "R14_walking": {
+      "matched_frames": 162,
+      "both_above": 0,
+      "remaining_after_end": 0
+    },
+    "R12_left": {
+      "matched_frames": 142,
+      "both_above": 0,
+      "remaining_after_end": 0
+    },
+    "mixed": {
+      "matched_frames": 176,
+      "both_above": 66,
+      "remaining_after_end": 0
+    }
+  }
+}

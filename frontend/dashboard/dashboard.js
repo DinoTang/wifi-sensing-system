@@ -1,6 +1,6 @@
 import {demoMessages} from './demo.js';
 import {paintChart, paintSkeleton} from './plots.js';
-import {CsiStream, LANDMARK_COUNT, MAX_GAP_MS} from './stream.js';
+import {CsiStream, LANDMARK_COUNT, MAX_GAP_MS, captureSecondsLeft} from './stream.js';
 
 const element = id => document.getElementById(id);
 const stream = new CsiStream();
@@ -268,8 +268,7 @@ function updateCaptureClock(now) {
   const clock = element('capture-clock');
   clock.hidden = !capture?.started_ms || STARTABLE.has(status.status);
   if (clock.hidden) return;
-  const serverTime = status.server_sent_ms + now - stream.statusReceivedAt;
-  const seconds = Math.ceil(Math.max(0, capture.started_ms + capture.duration_s * 1000 - serverTime) / 1000);
+  const seconds = captureSecondsLeft(status, now - stream.statusReceivedAt);
   const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
   const ss = String(seconds % 60).padStart(2, '0');
   setText('capture-clock', seconds ? 'Còn ' + mm + ':' + ss : 'Đang kết thúc');

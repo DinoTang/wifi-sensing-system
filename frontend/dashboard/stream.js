@@ -5,6 +5,12 @@ export const MAX_POINTS = 2_000;
 export const LANDMARK_COUNT = 33;
 export const QUANTITY = 'mean_raw_csi_amplitude';
 
+export function captureSecondsLeft(status, sinceReceiptMs) {
+  const {capture} = status;
+  const elapsed = capture.elapsed_ms ?? (status.server_sent_ms - capture.started_ms);
+  return Math.ceil(Math.max(0, capture.duration_s * 1000 - elapsed - Math.max(0, sinceReceiptMs)) / 1000);
+}
+
 const SOURCES = new Set(['live', 'replay', 'mock']);
 const STATES = new Set([
   'idle', 'starting', 'warming_up', 'ready', 'insufficient_data', 'incompatible',

@@ -6,12 +6,15 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
+from arm_pose import ARM_FORMAT
 from dataset import CSINormalizer
 from models import CSIPoseNet, save_checkpoint
 from presence import NULL_TONES, normalize_pose_links
+from train_arms import fit_arms
 from train_smn import INPUT_CLIP, MODEL_ARGS, arm_pose_loss, load_windows
 
 EPOCHS = 40
+VERSION = "smn-csiposenet-1.7"
 BODY = (11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28)
 
 
@@ -121,9 +124,11 @@ def main():
     if len(np.unique(times)) != len(times):
         parser.error("Duplicate window timestamp across input recordings")
     config = torch.load(args.checkpoint, map_location="cpu", weights_only=True)["config"]
-    if config.get("presence_classifier", {}).get("kind") != "supported_motion_v1":
+    if config.get("presence_classifier", {}).get("kind") != "supported_motion_v2":
         parser.error("Fit the live presence classifier before packaging the pose model")
     net, normalizer, max_distance = train_pose(rounds)
+    net.arm_refiner = fit_arms(rounds)
+    config.update(version=VERSION, arm_refiner=ARM_FORMAT)
     width, height = map(int, frame_size)
     config["model"] = {"name": "CSIPoseNet", **MODEL_ARGS}
     config["data"].update(pose_input="link_rms_v1", frame_width=width, frame_height=height,

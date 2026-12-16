@@ -1,6 +1,6 @@
 # Backend CSI cho người thứ 4
 
-Backend dùng mô hình `smn-csiposenet-1.6` có sẵn trong nhánh `Jayson`. Một phiên đọc CSI từ Intel recorder, dựng cửa sổ, suy luận trên CPU và gửi trạng thái, biên độ và tọa độ khớp qua WebSocket.
+Backend dùng mô hình `smn-csiposenet-1.7` có sẵn trong nhánh `Jayson`. Một phiên đọc CSI từ Intel recorder, dựng cửa sổ, suy luận trên CPU và gửi trạng thái, biên độ và tọa độ khớp qua WebSocket.
 
 ## Cài đặt và phát lại
 
@@ -54,7 +54,8 @@ Mã thu ESP32 serial hiện tại xuất định dạng khác. Checkpoint trong 
 
 - Nền tích hợp là `Khanh@5769e40`. Dùng layout và `decode_points` của `signal-processing/src/parse_intel_csi.py`. Bản ghi hợp lệ có `VHT,20,VHT20`, `2×2×56`, payload 896 byte. Bản ghi NOHT xen kẽ được bỏ qua.
 - Cửa sổ dùng 20 mẫu × 224 biên độ I/Q theo thứ tự gốc của parser, bước 2 mẫu, nhịp danh định khoảng 101 ms. Biên độ làm tròn 4 chữ số như CSV và qua float16 → float32 như NPZ huấn luyện. Giữ các vị trí zero và không chạy pipeline lọc/đặc trưng dành cho bài toán phân loại hoạt động.
-- Mặc định backend nạp cặp `smn_pose.pt` và `smn_normalization.json`. Tọa độ 2D theo 33 điểm BlazePose, gốc trên trái, quy chiếu theo ảnh 1920 × 1080. Bản 1.6 đo mức thay đổi của các nhóm sóng mang trên cả hai nửa cửa sổ, sau khi chuẩn hóa từng gói và từng liên kết anten. Với tín hiệu ít biến động, bộ phân loại so thêm với phổ các ca đứng, ngồi và phòng trống đã học. Ba cửa sổ liên tiếp đạt ngưỡng 0,65 mới hiện **Có người**. Khi chỉ còn các vị trí điền của recorder có giá trị, backend trả về `CSI_NO_ENERGY` và xóa tư thế cũ.
+- Mặc định backend nạp cặp `smn_pose.pt` và `smn_normalization.json`. Tọa độ 2D theo 33 điểm BlazePose, gốc trên trái, quy chiếu theo ảnh 1920 × 1080. Bản 1.7 đo mức thay đổi của các nhóm sóng mang trên cả hai nửa cửa sổ, sau khi chuẩn hóa từng gói và từng liên kết anten. Với tín hiệu ít biến động, bộ phân loại so thêm với phổ các ca đứng, ngồi và phòng trống đã học. Khi chưa có người, cần ba cửa sổ liên tiếp đạt ngưỡng 0,65 để hiện **Có người**. Khi chỉ còn các vị trí điền của recorder có giá trị, backend trả về `CSI_NO_ENERGY` và xóa tư thế cũ.
+- Khi mất gói, backend xóa tư thế. Nếu ngay trước đó đã xác nhận có người và gói đầu của cửa sổ mới cách mốc xác nhận tối đa 1 giây, backend có thể xác nhận lại ngay sau 20 gói mới. Điều kiện là điểm ít nhất 0,98, đủ khớp và cả bốn nhóm 5 gói đều có biến động duy trì. Các ca khác vẫn phải xác nhận lại theo quy trình thông thường.
 - Mô hình tư thế ưu tiên bốn gói mới nhất trong cửa sổ. Lúc chuẩn hóa đầu vào, các sóng mang cố định trong dữ liệu huấn luyện được đưa về giá trị chuẩn hóa 0. Bộ kiểm tra độ lệch tín hiệu dựa vào các sóng mang còn lại, do giá trị điền của recorder ở vị trí cố định có thể khác lúc huấn luyện.
 - Đầu vào là CSI. Timestamp mục tiêu là timestamp của mẫu CSI cuối cửa sổ, giữ nguyên cơ sở thời gian của recorder và đổi từ ns sang ms bằng phép chia nguyên. Mẫu lùi/trùng timestamp, gap trên 300 ms hoặc cấu hình sai làm mất hiệu lực tư thế cũ. Cửa sổ còn phải có trung vị khoảng mẫu 80–120 ms và thời gian từ mẫu đầu đến mẫu cuối 1.500–2.300 ms để chặn nhịp sai hoặc thiếu mẫu kéo dài. Khi gặp gap, hệ thống tích lũy lại 20 mẫu nên vị trí stride sau gap có thể khác batch offline.
 - Replay đọc theo thứ tự và lập lịch theo timestamp của bản ghi đầu. Khi lịch phát gặp khoảng trống quá 300 ms theo thời gian bản ghi, backend xóa kết quả đã lưu trước khi chờ đến gói tiếp theo. Live dùng một cửa sổ đang suy luận và tối đa một cửa sổ chờ. Cửa sổ mới nhất thay thế cửa sổ chờ khi quá tải. Mẫu quá cũ hoặc cửa sổ đã bị vô hiệu hóa sẽ bị loại. Mỗi client chỉ giữ tối đa một thông điệp chờ cho mỗi loại.
@@ -80,7 +81,7 @@ Ví dụ một thông điệp `pose` cho phòng trống:
 {
   "type": "pose", "schema_version": 1, "session_id": "demo", "sequence": 20,
   "source": "replay", "timestamp_ms": 1792920264420, "server_sent_ms": 1794463200123,
-  "model_version": "smn-csiposenet-1.6", "status": "ready", "person_present": false,
+  "model_version": "smn-csiposenet-1.7", "status": "ready", "person_present": false,
   "presence_probability": 0.02, "confidence_method": "csi_supported_motion_score",
   "coordinate_system": {"type": "2D_pixel", "reference_width": 1920, "reference_height": 1080, "origin": "top_left"},
   "keypoints": [], "motion": {"score": 3.46, "level": "low"},
@@ -89,6 +90,8 @@ Ví dụ một thông điệp `pose` cho phòng trống:
 ```
 
 `chart` có `quantity: "mean_raw_csi_amplitude"` và tối đa 20 `points` dạng `{"timestamp_ms": 1792920264420, "value": 125.4}`. Đây là biên độ trung bình của 224 vị trí ở mỗi mẫu, trước chuẩn hóa. Khi mô hình có kết quả tư thế, mỗi khớp có `id`, `name`, `x_pixel`, `y_pixel`, `x_norm` và `y_norm`. [Dashboard hai màn hình](../frontend/README-dashboard.md) đọc hợp đồng này tại `/dashboard/`.
+
+Bản 1.7 báo thời gian thu tự động theo đồng hồ đơn điệu của backend qua `capture.elapsed_ms` trong trạng thái và `recorder_elapsed_ms` trong báo cáo. Trong `presence_trace`, `motion_recovered` đánh dấu lần xác nhận nhanh sau mất gói. `wrist_lift_norm` lưu hai giá trị chiều cao cổ tay so với vai tương ứng theo thứ tự trái, phải, chia cho chiều cao ảnh. Giá trị dương nghĩa là cổ tay dự đoán ở trên vai. Khi không có khớp, trường này là `null`.
 
 `presence_probability` là điểm do bộ phân loại xuất ra. Dashboard chỉ hiện điểm sau khi có kết luận. Trong `session-report.json`, `presence_trace` giữ thời điểm CSI, điểm, kết luận, số khớp và lý do chặn tư thế của tối đa 1.024 cửa sổ gần nhất. Có thể dùng thời điểm này để tìm lại gói gốc hoặc so với video. [Kết quả nghiệm thu](NGHIEM-THU.md)
 

@@ -1,9 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {demoMessages} from '../dashboard/demo.js';
-import {CsiStream, MAX_HISTORY_MS, MAX_POINTS, QUANTITY, STALE_MS, segmentSeries} from '../dashboard/stream.js';
+import {CsiStream, MAX_HISTORY_MS, MAX_POINTS, QUANTITY, STALE_MS, segmentSeries, captureSecondsLeft} from '../dashboard/stream.js';
 
 const T = 1_790_000_000_000;
+
+test('counts recorder time despite a wall-clock adjustment or reconnect', () => {
+  for (const duration_s of [30, 60, 120]) {
+    const capture = {duration_s, started_ms: T, elapsed_ms: 8000};
+    const status = {capture, server_sent_ms: T + 21000};
+    assert.equal(captureSecondsLeft(status, 1000), duration_s - 9);
+    status.server_sent_ms = T - 5000;
+    assert.equal(captureSecondsLeft(status, 2000), duration_s - 10);
+    assert.equal(captureSecondsLeft(status, duration_s * 1000), 0);
+  }
+});
 const envelope = (type, sequence, fields = {}) => ({
   type, sequence, schema_version: 1, session_id: 'session-a', source: 'replay', ...fields,
 });

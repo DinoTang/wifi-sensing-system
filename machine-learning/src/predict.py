@@ -16,10 +16,12 @@ import numpy as np
 import torch
 
 try:
+    from .arm_pose import arm_features
     from .dataset import CSINormalizer
     from .models import load_checkpoint
     from .presence import PresenceClassifier, normalize_pose_links
 except ImportError:
+    from arm_pose import arm_features
     from dataset import CSINormalizer
     from models import load_checkpoint
     from presence import PresenceClassifier, normalize_pose_links
@@ -153,6 +155,9 @@ class CSIPosePredictor:
         self.model.eval()
         with torch.no_grad():
             pres_logits, pred_kpts = self.model(tensor)
+            if hasattr(self.model, "arm_refiner") and not pose_outside_calibration:
+                features = torch.from_numpy(arm_features(csi_window[None])).to(self.device)
+                pred_kpts = self.model.arm_refiner(features, pred_kpts)
             pres_prob = float(torch.sigmoid(pres_logits)[0].item())
             kpts_norm = pred_kpts[0].cpu().numpy()  # (33, 2) in [0, 1] range
 

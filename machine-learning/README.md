@@ -4,7 +4,9 @@ Module của **Thành viên 3 (Người thứ 3)** trong hệ thống Wi-Fi Sens
 
 ## Checkpoint đang dùng trên backend Jayson
 
-Backend nạp `models/checkpoints/smn_pose.pt` và `smn_normalization.json`, phiên bản `smn-csiposenet-1.6`. Ngưỡng hiện diện là 0,65. Hai nửa của mỗi cửa sổ CSI cung cấp mức biến đổi theo thời gian. Với tín hiệu ít biến động, mô hình còn kiểm tra mức tương đồng với phổ các ca yên tĩnh đã học. Mạng dự đoán 33 khớp từ CSI chuẩn hóa theo liên kết anten, học cả vị trí và độ dịch chuyển giữa hai khung video có nhãn.
+Backend nạp `models/checkpoints/smn_pose.pt` và `smn_normalization.json`, phiên bản `smn-csiposenet-1.7`. Ngưỡng hiện diện là 0,65. Hai nửa của mỗi cửa sổ CSI cung cấp mức biến đổi theo thời gian. Với tín hiệu ít biến động, mô hình còn kiểm tra mức tương đồng với phổ các ca yên tĩnh đã học. Mạng dự đoán 33 khớp từ CSI chuẩn hóa theo liên kết anten, học cả vị trí và độ dịch chuyển giữa hai khung video có nhãn.
+
+Trong bản 1.7, `src/arm_pose.py` chia mỗi liên kết thành 13 dải sóng mang và bù hệ số khuếch đại chung theo từng gói. Bốn mạng nhỏ học độ lệch của khuỷu, cổ tay và các điểm bàn tay so với vai. Chúng dùng biến thiên trong 20 gói hiện tại và các đoạn ngắn ở cuối cửa sổ. Bộ dự đoán kết hợp kết quả này với tư thế của CSIPoseNet, giữ nhiều hơn phần chênh lệch hai tay khi mạng chính dự đoán rõ sự khác biệt. Mô hình chỉ dùng CSI trong lúc chạy. Xem [đánh giá tách theo lượt quay](results/live-1.7-validation.json).
 
 Để huấn luyện lại, đặt các bản thu từ Drive theo cột `path` của [danh mục phiên](configs/live-captures.csv) dưới `$CAPTURES`. Hai tệp `Lan2_windows.npz` và `Lan3_windows.npz` chứa nhãn khớp từ video đồng bộ của chính đợt đó. Chạy từ gốc repo với các thư viện trong `machine-learning/requirements.txt`.
 

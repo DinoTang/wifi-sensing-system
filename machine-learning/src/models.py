@@ -289,7 +289,20 @@ def load_checkpoint(
             pose_tail_steps=model_cfg.get("pose_tail_steps", 0),
         )
 
+    if "arm_refiner" in config:
+        try:
+            from .arm_pose import ArmRefiner, ARM_FORMAT
+        except ImportError:
+            from arm_pose import ArmRefiner, ARM_FORMAT
+        if config["arm_refiner"] != ARM_FORMAT or model_name != "CSIPoseNet":
+            raise ValueError("Unsupported CSI arm model")
+        model.arm_refiner = ArmRefiner()
     model.load_state_dict(checkpoint["model_state_dict"])
+    if hasattr(model, "arm_refiner"):
+        refiner = model.arm_refiner
+        if (not torch.isfinite(refiner.center).all() or not torch.isfinite(refiner.scale).all()
+                or (refiner.scale <= 0).any()):
+            raise ValueError("Invalid arm feature scaling")
     model.to(device)
     model.eval()
     return model, config

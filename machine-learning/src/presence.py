@@ -170,7 +170,7 @@ class PresenceClassifier:
         kind = config.get("kind")
         if kind == "gain_invariant_forest_v1":
             return PresenceForest.from_config(config)
-        if kind == "supported_motion_v1":
+        if kind in ("supported_motion_v1", "supported_motion_v2"):
             return SupportedMotion.from_config(config)
         if kind == "temporal_coherence_v1":
             cls = CoherencePresenceClassifier
@@ -217,6 +217,7 @@ class SupportedMotion:
     motion_bias: float
     occupied_spectra: np.ndarray
     empty_spectra: np.ndarray
+    quiet_evidence: bool = False
 
     @classmethod
     def from_config(cls, config):
@@ -229,13 +230,13 @@ class SupportedMotion:
                 or any(s.ndim != 2 or s.shape[1] != 52 or not 1 <= len(s) <= 1024
                        or not np.isfinite(s).all() for s in spectra)):
             raise ValueError("Invalid motion or quiet-scene classifier")
-        return cls(coherence, weights, bias, *spectra)
+        return cls(coherence, weights, bias, *spectra, quiet_evidence=config["kind"] == "supported_motion_v2")
 
     def scores(self, temporal, changes, spectra):
         logits = changes @ self.motion_weights + self.motion_bias
         motion = 1 / (1 + np.exp(-np.clip(logits, -60, 60)))
         logits = (temporal - self.coherence.center) @ (self.coherence.weights / self.coherence.scale)
-        coherence = 1 / (1 + np.exp(-np.clip(logits + self.coherence.intercept, -60, 60)))
+        logits += self.coherence.intercept
 
         def distance(templates):
             delta = spectra[:, None, :] - templates[None, :, :]
@@ -244,7 +245,18 @@ class SupportedMotion:
         occupied, empty = distance(self.occupied_spectra), distance(self.empty_spectra)
         # RMS distances use normalized link amplitudes. Outside the support of a
         # quiet occupied scene, or near an empty one, require sustained motion.
-        support = np.clip((.12 - occupied) / .06, 0., 1.) * np.clip((empty - occupied) / .06, 0., 1.)
+        margin = empty - occupied
+        radius = .12
+        if self.quiet_evidence:
+            # A very close still-person match can reinforce weak changes, but
+            # never override a nearby empty spectrum or a frozen CSI window.
+            match = np.clip((.04 - occupied) / .03, 0., 1.) * np.clip((margin - .04) / .04, 0., 1.)
+            logits += 3. * match
+            radius += .03 * np.clip((margin - .12) / .08, 0., 1.)
+        coherence = 1 / (1 + np.exp(-np.clip(logits, -60, 60)))
+        support = np.clip((radius - occupied) / .06, 0., 1.) * np.clip(margin / .06, 0., 1.)
+        if self.quiet_evidence:
+            support = np.where(changes[:, 0] >= .05, support, 0.)
         return np.maximum(motion, np.minimum(coherence, support))
 
     def probability(self, window):

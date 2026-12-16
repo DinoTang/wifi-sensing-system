@@ -19,7 +19,7 @@ from backend.session import Session, Settings
 from backend.source import CaptureReader
 from presence import PresenceClassifier, coherence_features, motion_and_spectrum
 
-VERSION = "smn-csiposenet-1.6"
+VERSION = "smn-csiposenet-1.7-presence"
 THRESHOLD = .65
 
 
@@ -131,7 +131,7 @@ def fit(captures):
             centers = KMeans(n_clusters=min(6, len(capture.spectra)), n_init=3,
                              random_state=42).fit(capture.spectra).cluster_centers_
             quiet[capture.activity != "empty"].extend(centers.tolist())
-    return {"kind": "supported_motion_v1", "coherence": coherence, "motion_weights": weights.tolist(),
+    return {"kind": "supported_motion_v2", "coherence": coherence, "motion_weights": weights.tolist(),
             "motion_bias": float(reg.intercept_[0] - scaler.mean_ @ weights),
             "occupied_spectra": quiet[True], "empty_spectra": quiet[False]}
 

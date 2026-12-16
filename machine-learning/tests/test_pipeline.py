@@ -7,12 +7,40 @@ import numpy as np
 import pytest
 import torch
 
+from src.arm_pose import ArmRefiner, arm_features, FEATURES
 from src.dataset import CSINormalizer, CSIPoseDataset
+from src.presence import NULL_TONES
 from src.evaluate_smn import evaluate_round, score_activity, video_translation
 from src.losses import MaskedPoseLoss
 from src.metrics import compute_mpjpe, compute_pck, compute_presence_metrics
 from src.models import CSIPoseNet, LinearMLPBaseline, MeanPoseBaseline, load_checkpoint, save_checkpoint
 from src.predict import CSIPosePredictor, CSIStreamBuffer
+
+
+def test_arm_features_ignore_fill_and_per_packet_gain_but_use_time_order():
+    rng = np.random.default_rng(11)
+    x = rng.uniform(30, 200, (3, 20, 224)).astype(np.float32)
+    expected = arm_features(x)
+    assert expected.shape == (3, FEATURES)
+    changed = x * rng.uniform(.25, 3, (3, 20, 1)).astype(np.float32)
+    changed[:, :, NULL_TONES] = 32000
+    np.testing.assert_allclose(arm_features(changed), expected, atol=1e-6)
+    assert not np.allclose(arm_features(x[:, ::-1]), expected)
+
+
+def test_arm_refinement_is_stateless_and_keeps_other_joints():
+    model = ArmRefiner().eval()
+    features = torch.randn(2, FEATURES)
+    poses = torch.rand(2, 33, 2)
+    original = poses.clone()
+    with torch.inference_mode():
+        corrected = model(features, poses)
+        alone = model(features[1:], poses[1:])
+    assert torch.equal(poses, original)
+    assert torch.equal(corrected[:, :13], poses[:, :13])
+    assert torch.equal(corrected[:, 23:], poses[:, 23:])
+    assert torch.all((corrected >= 0) & (corrected <= 1))
+    torch.testing.assert_close(corrected[1:], alone)
 
 
 def test_video_evaluation_scores_seated_and_unstructured_motion():

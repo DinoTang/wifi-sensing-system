@@ -28,10 +28,24 @@ READ_BATCH = 64
 PENDING_WINDOWS = 1
 PRESENCE_CONFIRM_WINDOWS = 3
 PRESENCE_MAX_GAP_MS = STRIDE * MAX_GAP_MS
+RECOVERY_MAX_GAP_MS = 1000
+RECOVERY_MIN_SCORE = .98
+RECOVERY_MIN_STEP = .035
 SIGNAL_STATES = {"warming_up", "ready", "insufficient_data", "model_error"}
 AMPLITUDE_QUANTITY = "mean_raw_csi_amplitude"
 # Exploratory threshold from signal-processing/docs/report_nguoi2.md.
 MOTION_STD_THRESHOLD = 10.15
+
+
+def sustained_motion(amplitudes: np.ndarray) -> bool:
+    """Require movement throughout a fresh window, independent of receiver gain."""
+    links = amplitudes.reshape(WINDOW_SIZE, 4, 56)[:, :, VHT_MEASURED_TONES]
+    rms = np.sqrt(np.mean(links ** 2, axis=-1, keepdims=True))
+    bands = (links / np.maximum(rms, 1.)).reshape(4, 5, 4, 13, 4).mean(axis=-1)
+    # Four disjoint five-packet blocks. A spike, a gain jump, or one noisy
+    # antenna cannot on its own provide evidence in every block.
+    steps = np.abs(np.diff(bands, axis=1)).mean(axis=-1)
+    return bool(np.all(np.median(steps, axis=(1, 2)) >= RECOVERY_MIN_STEP))
 
 
 @dataclass(frozen=True)
@@ -106,6 +120,8 @@ class Session:
         self.capture_dir = self.settings.session_dir
         self.capture_settings = self.settings.intel_capture
         self.capture_started_ms: int | None = None
+        self.capture_started_monotonic: float | None = None
+        self.capture_stopped_monotonic: float | None = None
         self.state = "idle"
         self.reason: str | None = None
         self.model_version: str | None = None
@@ -114,6 +130,7 @@ class Session:
         self.person_present: bool | None = None
         self.presence_streak = 0
         self.presence_timestamp: int | None = None
+        self.recovery_from_ms: int | None = None
         self.frames = deque(maxlen=WINDOW_SIZE)
         self.timestamps = deque(maxlen=WINDOW_SIZE)
         self.chart_values = deque(maxlen=WINDOW_SIZE)
@@ -146,6 +163,14 @@ class Session:
             "model_version": self.model_version,
         }
 
+    def recorder_elapsed_ms(self) -> int | None:
+        if self.capture_started_monotonic is None:
+            return None
+        end = self.capture_stopped_monotonic
+        if end is None:
+            end = time.monotonic()
+        return round(1000 * (end - self.capture_started_monotonic))
+
     def status(self) -> dict:
         defaults = self.settings.intel_capture
         duration_s = self.capture_settings.duration if self.capture_settings else None
@@ -159,7 +184,8 @@ class Session:
                         "sequence": self.capture_sequence, "automatic": defaults is not None,
                         "duration_options_s": defaults.duration_options_s if defaults else [],
                         "default_duration_s": defaults.duration if defaults else None,
-                        "duration_s": duration_s, "started_ms": self.capture_started_ms},
+                        "duration_s": duration_s, "started_ms": self.capture_started_ms,
+                        "elapsed_ms": self.recorder_elapsed_ms()},
             "window": {"size": WINDOW_SIZE, "filled": len(self.frames), "stride": STRIDE},
             "counts": self.counts.copy(),
             "last_received_ms": self.last_received_ms,
@@ -172,6 +198,7 @@ class Session:
             return None
         return {
             "report_version": 1, "session_id": self.session_id, "source": self.settings.source,
+            "recorder_elapsed_ms": self.recorder_elapsed_ms(),
             "status": self.state, "reason": self.reason,
             "model": {"version": self.model_version, "artifact_sha256": self.metrics.artifacts.copy()},
             "configuration": {
@@ -182,6 +209,8 @@ class Session:
                 "presence_confirm_windows": PRESENCE_CONFIRM_WINDOWS,
                 "presence_threshold": self.presence_threshold,
                 "presence_max_gap_ms": PRESENCE_MAX_GAP_MS,
+                "recovery_max_gap_ms": RECOVERY_MAX_GAP_MS,
+                "recovery_min_score": RECOVERY_MIN_SCORE, "recovery_min_step": RECOVERY_MIN_STEP,
                 "pending_windows": PENDING_WINDOWS if self.settings.source == "live" else 0,
                 "replay_speed": self.settings.speed if self.settings.source == "replay" else None,
                 "live_timeout_s": self.settings.timeout if self.settings.source == "live" else None,
@@ -218,6 +247,8 @@ class Session:
         if self.metrics is not None:
             self.metrics.transition(status, reason, self.target_ms)
         if status != "ready":
+            # Keep only eligibility for a fresh check, never the previous pose.
+            self.recovery_from_ms = self.presence_timestamp if reason == "CSI_GAP" and self.person_present else None
             self.person_present = None
             self.presence_streak = 0
             self.presence_timestamp = None
@@ -247,7 +278,8 @@ class Session:
     def subscribe(self, *, include_signal: bool = False) -> Subscriber:
         subscriber = Subscriber(include_signal=include_signal)
         status = self.latest.get("status", self.status())
-        subscriber.put(status)
+        # Refresh the elapsed time on reconnect, preserving the original event sequence.
+        subscriber.put({**status, "capture": {**status["capture"], "elapsed_ms": self.recorder_elapsed_ms()}})
         for kind in ("chart", "pose", "signal"):
             message = self.latest.get(kind)
             if message is not None and message["sequence"] > status["sequence"]:
@@ -323,6 +355,7 @@ class Session:
                     self.set_state("starting", "PREPARING_CAPTURE")
                     capture = await stack.enter_async_context(IntelCapture(self.capture_settings, self.capture_dir))
                     self.capture_started_ms = capture.started_ms
+                    self.capture_started_monotonic = getattr(capture, "started_monotonic", None)
                     LOGGER.info("Intel CSI files: %s", self.capture_dir)
                 self.set_state("warming_up", "WAITING_FOR_CSI")
                 if live and capture is None:
@@ -330,7 +363,11 @@ class Session:
                 if live:
                     worker = asyncio.create_task(self.inference_worker(model))
                 with CaptureReader(self.capture_dir, live=live, skip_existing=capture is None) as reader:
-                    await self.consume(reader, model, capture)
+                    try:
+                        await self.consume(reader, model, capture)
+                    finally:
+                        if capture is not None:
+                            self.capture_stopped_monotonic = time.monotonic()
             if capture is not None:
                 # The recorder can finish while its last complete window is
                 # queued or running. Give that inference the usual live budget.
@@ -514,12 +551,14 @@ class Session:
             finally:
                 self.pending.task_done()
 
-    def confirm_presence(self, candidate: bool, target: int) -> bool:
+    def confirm_presence(self, candidate: bool, target: int, *, recovered: bool = False) -> bool:
         previous = self.presence_timestamp
         self.presence_timestamp = target
         if not candidate or previous is None or not 0 < target - previous <= PRESENCE_MAX_GAP_MS:
             self.presence_streak = 0
-        if candidate:
+        if candidate and recovered:
+            self.presence_streak = PRESENCE_CONFIRM_WINDOWS
+        elif candidate:
             self.presence_streak = min(self.presence_streak + 1, PRESENCE_CONFIRM_WINDOWS)
         return self.presence_streak >= PRESENCE_CONFIRM_WINDOWS
 
@@ -567,7 +606,12 @@ class Session:
         if window.generation != self.generation or (live and completed - window.received >= self.settings.timeout):
             self.counts["dropped_windows"] += 1
             return
-        confirmed = self.confirm_presence(present, target)
+        recovered = (self.recovery_from_ms is not None
+                     and 0 < window.timestamps[0] - self.recovery_from_ms <= RECOVERY_MAX_GAP_MS
+                     and present and probability >= RECOVERY_MIN_SCORE
+                     and bool(keypoints) and sustained_motion(window.amplitudes))
+        self.recovery_from_ms = None
+        confirmed = self.confirm_presence(present, target, recovered=recovered)
         presence_pending = present and not confirmed
         self.person_present = None if presence_pending else confirmed
         if not confirmed:
@@ -590,10 +634,13 @@ class Session:
         }
         if self.metrics is not None:
             self.metrics.record_prediction(timing_ms, completed)
+            wrist_lift = [round(keypoints[i]["y_norm"] - keypoints[i+4]["y_norm"], 5)
+                          for i in (11, 12)] if keypoints else None
             self.metrics.presence_trace.append({
                 "timestamp_ms": target, "score": probability,
                 "decision": "present" if confirmed else "confirming" if presence_pending else "empty",
                 "joints": len(keypoints), "pose_reason": pose_reason,
+                "motion_recovered": recovered, "wrist_lift_norm": wrist_lift,
             })
         self.set_state("ready")
         self.emit_trace("chart", window.timestamps, window.chart_values)

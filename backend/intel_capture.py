@@ -82,6 +82,7 @@ class IntelCapture:
         self.recorder: asyncio.subprocess.Process | None = None
         self.ping: asyncio.subprocess.Process | None = None
         self.started_ms: int | None = None
+        self.started_monotonic: float | None = None
 
     async def check(self, log, reason: str, *args, allowed=(0,)) -> tuple[int, str]:
         process = await spawn(*args, stdout=asyncio.subprocess.PIPE)
@@ -122,6 +123,7 @@ class IntelCapture:
             raw.touch(mode=0o600, exist_ok=False)
             with (self.directory / "recorder.log").open("xb") as log:
                 self.started_ms = time.time_ns() // 1_000_000
+                self.started_monotonic = time.monotonic()
                 self.recorder = await spawn(
                     *SUDO, "timeout", "-k", f"{KILL_GRACE_SECONDS}s", "-s", "INT",
                     f"{config.duration}s", "stdbuf", "-oL", "-eL", recorder, config.interface, raw,

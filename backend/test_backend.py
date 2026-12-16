@@ -3,6 +3,7 @@
 import asyncio
 from dataclasses import replace
 from hashlib import sha256
+import gzip
 import json
 import sys
 import time
@@ -17,7 +18,7 @@ from backend import intel_capture
 from backend.intel_capture import IntelCaptureSettings
 from backend.model import DEFAULT_CHECKPOINT, DEFAULT_NORMALIZER, load_model
 from backend.report import SessionMetrics, TIMING_SAMPLE_LIMIT
-from backend.session import MOTION_STD_THRESHOLD, Session, Settings, Subscriber, Window
+from backend.session import MOTION_STD_THRESHOLD, Session, Settings, Subscriber, Window, sustained_motion
 from backend.source import CaptureError, CaptureReader, ROOT
 from parse_intel_csi import convert_session
 
@@ -152,10 +153,113 @@ def test_default_pose_varies_with_real_csi(capture, minimum_positions, maximum_p
             if prediction["person_present"] and prediction["pose_reason"] is None:
                 assert len(prediction["keypoints"]) == 33
                 hips.append(sum(prediction["keypoints"][index]["x_pixel"] for index in (23, 24)) / 2)
-    assert model.version == "smn-csiposenet-1.6"
+    assert model.version == "smn-csiposenet-1.7"
     assert len(hips) >= 160
     spread = np.percentile(hips, 95) - np.percentile(hips, 5)
     assert minimum_positions <= spread <= maximum_positions
+
+
+@pytest.mark.parametrize("folder,allow_both", [
+    (ROOT / "signal-processing/csi-data/labeled/test_202611030258593111_20261103-025903_6TUB", False),
+    (SMN_WALKING.parent.parent / "mixed/csi", True),
+], ids=["walking-with-arm-errors", "mixed-with-real-raises"])
+def test_wrist_offsets_after_presence_filter(folder, allow_both, model, tmp_path):
+    if allow_both:
+        # The tracked mixed capture lacks its log. Pair it with the original
+        # packet metadata (MACs removed), without changing the source folder.
+        raw = (folder / "raw.csi").read_bytes()
+        assert sha256(raw).hexdigest() == "029181e3d0e78c3b94bb87ea1df88f0a98a3a3c58766bba9bb9b93902690657e"
+        (tmp_path / "raw.csi").write_bytes(raw)
+        metadata = ROOT / "backend/fixtures/lan3-mixed.log.gz"
+        (tmp_path / "recorder.log").write_bytes(gzip.decompress(metadata.read_bytes()))
+        folder = tmp_path
+
+    async def run():
+        stream = Session(Settings(folder, "live"))
+        stream.metrics = SessionMetrics()
+        with CaptureReader(folder, live=True, skip_existing=False) as reader:
+            while (record := reader.read()) is not None:
+                window = stream.ingest(record, 0.)
+                if window is None:
+                    continue
+                await stream.predict(model, window)
+                event = stream.latest["pose"]
+                trace = stream.metrics.presence_trace[-1]
+                assert trace["timestamp_ms"] == event["timestamp_ms"] == stream.latest["chart"]["timestamp_ms"]
+                if event["keypoints"]:
+                    joints = event["keypoints"]
+                    assert len(joints) == 33
+                    assert trace["wrist_lift_norm"] == pytest.approx(
+                        [joints[i]["y_norm"] - joints[i + 4]["y_norm"] for i in (11, 12)], abs=1e-5)
+                else:
+                    assert trace["wrist_lift_norm"] is None
+        trace = stream.metrics.presence_trace
+        offsets = {p["timestamp_ms"]: p["wrist_lift_norm"] for p in trace if p["wrist_lift_norm"]}
+        assert len(offsets) >= 160 and any(p["motion_recovered"] for p in trace)
+        assert sum(max(pair) < 0 for pair in offsets.values()) >= 60
+        if allow_both:
+            assert sum(min(pair) > .015 for pair in offsets.values()) >= 25
+        else:
+            # Three observed false raises in the original capture. Check that
+            # all three still have estimates, not just that the pose disappeared.
+            assert {1793692802584, 1793692824345, 1793692824445} <= offsets.keys()
+            assert all(min(pair) <= 0 for pair in offsets.values())
+
+    asyncio.run(run())
+
+
+def test_recovery_rejects_isolated_bursts_and_gain_changes():
+    rng = np.random.default_rng(4)
+    active = rng.uniform(25, 200, (20, 224)).astype(np.float32)
+    quiet = np.tile(active[0], (20, 1))
+    assert sustained_motion(active)
+    assert not sustained_motion(quiet * np.linspace(.3, 3, 20)[:, None])
+    for start in range(0, 20, 5):
+        short = quiet.copy()
+        short[start:start+5] = active[start:start+5]
+        assert not sustained_motion(short)
+
+
+def test_recovery_uses_only_fresh_motion_and_expires_after_a_long_gap(tmp_path):
+    async def run():
+        active = np.random.default_rng(9).uniform(20, 200, (20, 224)).astype(np.float32)
+        joints = [{"id": i, "x_norm": .4, "y_norm": .6} for i in range(33)]
+        for gap, prob, moving, expected in [
+            (600, .99, True, True), (1600, .99, True, False),
+            (600, .8, True, False), (600, .99, False, False), (600, .1, True, False),
+        ]:
+            session = Session(Settings(tmp_path, "live"))
+            session.set_state("ready")
+            session.person_present = True
+            session.presence_timestamp = 10000
+            session.invalidate_window("insufficient_data", "CSI_GAP")
+            assert session.person_present is None and "pose" not in session.latest
+            model = SimpleNamespace(predict_window=lambda x, timestamp: {
+                "status": "success", "person_present": prob >= .65, "presence_probability": prob,
+                "coordinate_system": {}, "confidence_method": "test", "keypoints": joints,
+            })
+            times = tuple(10000 + gap + 100 * i for i in range(20))
+            now = time.perf_counter()
+            window = Window(session.generation, times, active if moving else np.ones_like(active),
+                            (15.,) * 20, now, now, 0.)
+            await session.predict(model, window)
+            assert session.latest["pose"]["person_present"] is expected
+            assert bool(session.latest["pose"]["keypoints"]) is expected
+            assert session.recovery_from_ms is None
+
+    asyncio.run(run())
+
+
+def test_recorder_clock_resumes_on_reconnect_and_stops(tmp_path, monkeypatch):
+    session = Session(Settings(tmp_path, "live"))
+    session.capture_started_monotonic = 100.
+    session.capture_started_ms = 123456789
+    session.set_state("warming_up")
+    monkeypatch.setattr("backend.session.time.monotonic", lambda: 115.)
+    subscriber = session.subscribe()
+    assert subscriber.pending["status"]["capture"]["elapsed_ms"] == 15000
+    session.capture_stopped_monotonic = 110.
+    assert session.status()["capture"]["elapsed_ms"] == 10000
 
 
 def test_partial_binary_and_log_then_verify_pairing(tmp_path):
@@ -355,6 +459,7 @@ sys.exit(124)
         assert ready["capture"]["automatic"]
         assert ready["capture"]["duration_s"] == 60
         assert 0 < ready["capture"]["started_ms"] <= ready["server_sent_ms"]
+        assert ready["capture"]["elapsed_ms"] >= 0
         assert ready["counts"]["backlog"] == 0
         assert ready["counts"]["predictions"] > 0
         assert client.post("/api/session/stop", params={"session_id": first}).json()["status"] == "stopped"

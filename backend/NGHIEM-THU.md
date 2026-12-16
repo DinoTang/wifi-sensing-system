@@ -2,7 +2,51 @@
 
 Backend nhận `raw.csi` và `recorder.log` từ cùng một tiến trình Intel recorder, ghép đủ một bản ghi, giữ các mẫu VHT20 phù hợp, dựng cửa sổ 20 × 224 và đưa vào CSIPoseNet. Dashboard nhận `status`, `chart` và `pose` qua WebSocket. Đối chiếu `session_id` và `timestamp_ms` của biểu đồ và tư thế để xác định chúng thuộc cùng cửa sổ.
 
-## Bản 1.6 trên nhánh Jayson
+## Bản 1.7 trên nhánh Jayson
+
+Người thử muốn đi bộ tự do, không giơ tay mà màn hình không tự nâng cả hai cổ tay. Bản này học độ lệch của từng tay so với vai từ CSI. Sau mất gói ngắn, backend có thể xác nhận lại chuyển động bằng một cửa sổ hoàn toàn mới. Không giữ bộ xương của cửa sổ trước.
+
+| Kiểm tra trên bản ghi | 1.6 | 1.7 |
+| --- | ---: | ---: |
+| Có đủ 33 khớp trên 7 phiên đi bộ | 1.157/1.307 | 1.259/1.307 |
+| Hai cổ tay vượt vai trên 7 phiên đó | 3 | 0 |
+| Có người trên 8 phiên phòng trống | 0/1.479 | 0/1.479 |
+| Có khớp khi ngồi yên | 382/563 | 468/563 |
+| Có khớp khi đứng yên | 432/568 | 506/568 |
+
+Ba thời điểm từng lỗi ở phiên đi bộ R14 đều còn 33 khớp. Trong 48 cửa sổ đi bộ còn thiếu, backend đang xác nhận hiện diện. Hai cửa sổ phòng trống cũng ở trạng thái chờ xác nhận. Đây là phép kiểm tra hồi quy trên dữ liệu cũ có chồng lấn với tập học. Các phiên 11:47 và 11:49 ngày 17/11 chỉ để tham khảo. Phiên 11:49 có 180/187 cửa sổ có khớp nhưng không có lần nào cả hai cổ tay vượt vai. Thiếu video cùng phiên để kết luận thời điểm giơ tay.
+
+### Kiểm tra chéo theo video Lần 2 và Lần 3
+
+Mỗi lượt học tư thế bằng một lần quay, chấm trên lần còn lại. Bộ hiện diện khi chấm loại cả hai lần khỏi tập học. Các lượt đã được dùng để chọn cấu hình trong quá trình phát triển. Mỗi cửa sổ gồm 20 gói, bước 2 gói. Chỉ chấm tay có nhãn vai và cổ tay nhìn thấy, chênh ít nhất 1,5% chiều cao ảnh. Giơ tay được tính khi cổ tay cao hơn vai cùng bên.
+
+| Đối chiếu với video | 1.6 | 1.7 |
+| --- | ---: | ---: |
+| Giơ nhầm cả hai tay khi đi bộ hạ tay | 8/163 | 3/163 |
+| Hiện đủ khớp khi đi bộ có người trong video | 337/372 | 366/372 |
+| Đúng riêng tay trái trong bài tay trái | 9/184 | 119/184 |
+| Đúng riêng tay phải trong bài tay phải | 140/195 | 160/195 |
+| Đúng hai tay cùng giơ | 32/106 | 40/106 |
+| Đúng hai tay cùng giơ khi đang dịch chuyển trong ca hỗn hợp | 30/69 | 33/69 |
+| Sai số trung bình trên các khớp nhìn thấy đã vẽ, ảnh 1920 × 1080 | 89,58 px | 82,78 px |
+| Sai số theo cách tính trên riêng khi đi bộ | 90,33 px | 90,98 px |
+
+**Chưa đạt** yêu cầu bám chính xác mọi động tác. Dù vẽ được nhiều khớp hơn, sai số lúc đi bộ vẫn tăng nhẹ. Thử bỏ trọn ngày thu khi học hiện diện, chỉ 55/563 cửa sổ ngồi yên và 0/199 cửa sổ đứng yên Lần 1 vượt ngưỡng trước xác nhận. Cần thử với bố trí thực tế, nhất là lúc đứng yên, ngồi yên, đi rồi giơ cả hai tay và rời phòng. [Số liệu, điều kiện chấm và SHA-256](../machine-learning/results/live-1.7-validation.json).
+
+### Kiểm thử phần mềm
+
+- Ubuntu trong WSL với tiến trình thay bộ thu ghi dữ liệu Intel đã lưu. Thời gian theo đồng hồ của backend là 30,035 / 60,069 / 120,048 giây. Cả ba phiên có mã riêng, hai tệp tăng kích thước và 660/660 cặp biểu đồ cùng tư thế khớp thời điểm. Chưa xác minh phần cứng Intel IAX trên máy thi.
+- Đã đối chiếu Chrome với đầu ra backend ở R14, R12 và ca hỗn hợp. R14 có 162 khung đối chiếu, 9 khung có một cổ tay trên vai và 0 khung có cả hai. Ca hỗn hợp vẫn có 66/176 khung cả hai cổ tay trên vai. Đây là kiểm tra hiển thị, cần video đồng bộ để chấm đúng sai.
+- Chạy từ thư mục gốc với môi trường tương ứng đã cài thư viện.
+
+```bash
+python -m pytest -q backend/test_backend.py
+(cd machine-learning && python -m pytest -q tests)
+(cd signal-processing && python -m pytest -q tests)
+node --test frontend/tests/dashboard-stream.test.mjs
+```
+
+## Lịch sử bản 1.6 trên nhánh Jayson
 
 Bản này dùng parser Intel của Khanh và mô hình CSIPoseNet. Bộ hiện diện học từ 5.410 cửa sổ của 29 bản ghi. Mạng tư thế được huấn luyện lại bằng 1.842 cửa sổ có nhãn khớp nhìn thấy trong hai video, trên tổng số 2.237 cửa sổ của Lần 2 và 3. Lần 1 có nhãn hoạt động và được dùng để học hiện diện. Khi bấm **Bắt đầu phiên**, đầu vào là 20 gói CSI mới hợp lệ. Bộ thu và mô hình chạy trên Ubuntu. Hệ thống không yêu cầu thao tác hiệu chuẩn phòng trước. [Danh mục bản ghi](../machine-learning/configs/live-captures.csv)
 
@@ -136,7 +180,7 @@ sudo -v && .venv/bin/python -m backend \
   --source live --auto-capture --session "$HOME/csi-data/live"
 ```
 
-Mở `/dashboard/`, tải lại bằng Ctrl+Shift+R và kiểm tra mô hình `smn-csiposenet-1.6`. Lần lượt chọn 30 giây, 1 phút và 2 phút. Thử ca trống, ca một người đi rồi tự chọn thời điểm giơ và hạ từng tay, và ca người rời khung hình. Để chấm, quay trọn vùng kiểm tra và ghi lại mốc đồng hồ Ubuntu trong video của từng phiên. Kiểm tra đồng hồ kết thúc, mã phiên, biểu đồ CSI, số khớp và thời điểm xóa khớp khi người rời đi. Mỗi thư mục phiên tự lưu báo cáo có `presence_trace` để so theo thời điểm.
+Mở `/dashboard/`, tải lại bằng Ctrl+Shift+R và kiểm tra mô hình `smn-csiposenet-1.7`. Lần lượt chọn 30 giây, 1 phút và 2 phút. Thử ca trống, ca một người đi rồi tự chọn thời điểm giơ và hạ từng tay, và ca người rời khung hình. Để chấm, quay trọn vùng kiểm tra và ghi lại mốc đồng hồ Ubuntu trong video của từng phiên. Kiểm tra đồng hồ kết thúc, mã phiên, biểu đồ CSI, số khớp và thời điểm xóa khớp khi người rời đi. Mỗi thư mục phiên tự lưu báo cáo có `presence_trace` để so theo thời điểm.
 
 Nếu muốn tải báo cáo qua API sau khi phiên kết thúc, trước khi bấm phiên tiếp theo, chạy:
 
